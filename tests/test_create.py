@@ -1864,3 +1864,18 @@ def test_insert_numpy_booleans(fresh_db, create_first):
         "select enabled, typeof(enabled) from flags order by rowid"
     ).fetchall() == [(1, "integer"), (0, "integer")]
     assert table.count_where("enabled = 1") == 1
+
+
+def test_insert_all_truncate_preserves_rows_when_pk_validation_fails():
+    db = Database(memory=True)
+    table = db["items"].insert({"id": 1, "name": "old"}, pk="id")
+
+    with pytest.raises(InvalidColumns):
+        table.insert_all(
+            [{"name": "new"}],
+            pk="missing",
+            alter=True,
+            truncate=True,
+        )
+
+    assert list(table.rows) == [{"id": 1, "name": "old"}]
