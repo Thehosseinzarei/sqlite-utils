@@ -5060,9 +5060,6 @@ class Table(Queryable):
         )
         self.last_rowid = None
         self.last_pk = None
-        if truncate and self.exists():
-            with self.db.atomic():
-                self.db.execute(f"DELETE FROM {quote_identifier(self.name)};")
         result = None
         required_columns: list[str] | None = None
         for chunk in chunks(itertools.chain([first_record], records_iter), batch_size):
@@ -5125,6 +5122,12 @@ class Table(Queryable):
                         all_columns += [
                             column for column in record if column not in all_columns
                         ]
+
+            # Defer truncation until the first batch has passed validation.
+            # This preserves existing rows when an invalid primary key is detected.
+            if first and truncate and self.exists():
+                with self.db.atomic():
+                    self.db.execute(f"DELETE FROM {quote_identifier(self.name)};")
 
             first = False
 
